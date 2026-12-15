@@ -1,0 +1,6 @@
+node_modules/
+dist/
+build/flatpak-build/
+build/flatpak-repo/
+.freebuff/
+*.log

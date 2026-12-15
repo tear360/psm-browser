@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=PSM Browser
+Comment=Navigateur web
+Exec=psm-browser
+Icon=com.psm.browser
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+StartupNotify=true
+StartupWMClass=com.psm.browser
