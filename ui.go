@@ -99,7 +99,6 @@ var (
 	findCountStyle = s.Of(s.Font("Bungee"), s.FontSize(12), s.TextColor(s.Palette.Text))
 	contentStyle   = s.Of(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Stretch))
 	webStyle       = s.Of(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0))
-	emptyStyle     = s.Of(s.Grow(1), s.Align(s.Center), s.Justify(s.Center))
 	statusBarStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(6), s.Padding(3, 8), s.Background(s.Palette.Inverse), s.BorderWidth(3, 0, 0, 0), s.BorderColor(s.Palette.Border))
 	statusText     = s.Of(s.Font("Bungee"), s.FontSize(10), s.TextColor(s.Palette.InverseText), s.SingleLine(true))
 	menuPanelStyle = s.Of(s.Background(s.Palette.Background), s.BorderWidth(3), s.BorderColor(s.Palette.Border), s.Radius(0))
@@ -141,11 +140,6 @@ func (a *app) view() {
 			ui.Column().Style(contentStyle).Children(func() {
 				ui.For(a.tabs, func(t *tab) string { return t.id }, func(t *tab) {
 					ui.WebView(t.view).Style(webStyle).Hidden(func() bool { return a.active.Get() != t.id })
-				})
-				ui.Show(func() bool { return len(a.tabs.Peek()) == 0 }, func() {
-					ui.Column().Style(emptyStyle).Children(func() {
-						ui.Text("AUCUN ONGLET").Style(brandStyle)
-					})
 				})
 			})
 		})
