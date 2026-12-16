@@ -43,16 +43,40 @@ type Settings struct {
 	Startup      string `json:"startup"`
 	Ugliness     string `json:"ugliness"`
 	TabLayout    string `json:"tabLayout"`
-	AdBlock      *bool  `json:"adBlock,omitempty"`
-	PopupBlock   *bool  `json:"popupBlock,omitempty"`
+	AdBlock         *bool `json:"adBlock,omitempty"`
+	PopupBlock      *bool `json:"popupBlock,omitempty"`
+	TabSleepMinutes *int  `json:"tabSleepMinutes,omitempty"`
 }
+
+// defaultTabSleepMinutes is the inactivity delay before a tab is unloaded.
+const defaultTabSleepMinutes = 10
 
 // settingOn reads a boolean setting whose nil value means on.
 func settingOn(p *bool) bool {
 	return p == nil || *p
 }
 
+// settingSleepMinutes reads the tab unload delay in minutes: nil means the
+// default, 0 disables unloading, 1440 (one day) is the maximum.
+func settingSleepMinutes(p *int) int {
+	if p == nil {
+		return defaultTabSleepMinutes
+	}
+	v := *p
+	if v < 0 {
+		return 0
+	}
+	if v > 1440 {
+		return 1440
+	}
+	return v
+}
+
 func boolPtr(v bool) *bool {
+	return &v
+}
+
+func intPtr(v int) *int {
 	return &v
 }
 
@@ -154,8 +178,9 @@ func defaultSettings() Settings {
 		Startup:      "newtab",
 		Ugliness:     "atroce",
 		TabLayout:    "sidebar",
-		AdBlock:      boolPtr(true),
-		PopupBlock:   boolPtr(true),
+		AdBlock:         boolPtr(true),
+		PopupBlock:      boolPtr(true),
+		TabSleepMinutes: intPtr(defaultTabSleepMinutes),
 	}
 }
 
@@ -220,6 +245,7 @@ func normalizeSettings(in Settings) Settings {
 	if in.PopupBlock != nil {
 		out.PopupBlock = boolPtr(*in.PopupBlock)
 	}
+	out.TabSleepMinutes = intPtr(settingSleepMinutes(in.TabSleepMinutes))
 	return out
 }
 

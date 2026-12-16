@@ -166,6 +166,20 @@
       onchange: () => saveSettings({ homepage: homeInput.value.trim() || 'psm://newtab' })
     });
 
+    const sleepInput = h('input', {
+      type: 'number',
+      min: '0',
+      max: '1440',
+      value: String(s.tabSleepMinutes === undefined || s.tabSleepMinutes === null ? 10 : s.tabSleepMinutes),
+      onchange: () => {
+        let n = parseInt(sleepInput.value, 10);
+        if (!Number.isFinite(n) || n < 0) n = 0;
+        if (n > 1440) n = 1440;
+        sleepInput.value = String(n);
+        saveSettings({ tabSleepMinutes: n });
+      }
+    });
+
     const startups = [
       ['newtab', 'NOUVEL ONGLET'],
       ['homepage', "PAGE D'ACCUEIL"],
@@ -239,6 +253,14 @@
           toggleOpt('popupBlock', 'ACTIVÉ', s.popupBlock !== false)
         ),
         h('div', { class: 'meta' }, 'RECHARGE LES PAGES DÉJÀ OUVERTES POUR APPLIQUER LES BLOQUEURS.')
+      ),
+      h('div', { class: 'panel' },
+        h('h3', null, 'ÉCONOMIE D\'ÉNERGIE'),
+        h('div', { class: 'field' },
+          h('label', null, 'DÉCHARGER LES ONGLETS INACTIFS APRÈS (MINUTES)'),
+          sleepInput
+        ),
+        h('div', { class: 'meta' }, '0 = DÉSACTIVÉ. UN ONGLET INACTIF EST DÉCHARGÉ POUR ÉCONOMISER LA MÉMOIRE ; IL SE RECHARGE AU CLIC.')
       ),
       h('div', { class: 'panel' },
         h('h3', null, 'LAIDEUR'),
@@ -372,7 +394,8 @@
   async function saveSettings(patch) {
     const s = { ...(data.settings || {}), ...patch };
     try {
-      data = await call('SaveSettings', s.searchEngine, s.homepage, s.startup, s.ugliness, s.tabLayout, s.adBlock !== false, s.popupBlock !== false);
+      const sleepMin = s.tabSleepMinutes === undefined || s.tabSleepMinutes === null ? 10 : s.tabSleepMinutes;
+      data = await call('SaveSettings', s.searchEngine, s.homepage, s.startup, s.ugliness, s.tabLayout, s.adBlock !== false, s.popupBlock !== false, sleepMin);
       lastJSON = JSON.stringify(data);
       applyUgliness(data.settings.ugliness);
       flash('ENREGISTRÉ !');

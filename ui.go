@@ -141,7 +141,9 @@ func (a *app) view() {
 			ui.Show(func() bool { return a.tabLayout.Get() != "top" }, a.sidebar)
 			ui.Column().Style(contentStyle).Children(func() {
 				ui.For(a.tabs, func(t *tab) string { return t.id }, func(t *tab) {
-					ui.WebView(t.view).Style(webStyle).Hidden(func() bool { return a.active.Get() != t.id })
+					ui.Show(func() bool { return t.loaded.Get() && t.view != nil }, func() {
+						ui.WebView(t.view).Style(webStyle).Hidden(func() bool { return a.active.Get() != t.id })
+					})
 				})
 			})
 		})

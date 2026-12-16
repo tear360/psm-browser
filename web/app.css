@@ -119,7 +119,8 @@ select:focus-visible {
 }
 
 input[type="text"],
-input[type="search"] {
+input[type="search"],
+input[type="number"] {
   font-family: "Comic Neue", "Comic Sans MS", cursive;
   font-weight: 700;
   font-size: 16px;
@@ -289,7 +290,8 @@ h2.page-title {
 
 .field { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .field > label { flex: 1 1 180px; font-size: 15px; }
-.field input[type="text"] { flex: 1 1 320px; }
+.field input[type="text"],
+.field input[type="number"] { flex: 1 1 320px; }
 
 .options { display: flex; flex-wrap: wrap; gap: 8px; }
 .opt {

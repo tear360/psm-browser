@@ -23,6 +23,7 @@ type tab struct {
 	title    *ui.Signal[string]
 	url      *ui.Signal[string]
 	groupID  *ui.Signal[string]
+	loaded   *ui.Signal[bool]
 	zoom     float64
 	view     *mygo.WebView
 	page     *mygo.Page
@@ -78,6 +79,7 @@ type app struct {
 	settingsVer *ui.Signal[int]
 	pages       map[*mygo.Page]*tab
 	closed      []closedTab
+	lastActive  map[string]time.Time
 
 	addressEl ui.Element
 	findEl    ui.Element
@@ -108,6 +110,7 @@ func newApp() *app {
 		navVersion:    ui.NewSignal(0),
 		settingsVer:   ui.NewSignal(0),
 		pages:         map[*mygo.Page]*tab{},
+		lastActive:    map[string]time.Time{},
 	}
 	a.adBlockOn.Store(settingOn(st.data.Settings.AdBlock))
 	a.popupBlockOn.Store(settingOn(st.data.Settings.PopupBlock))
@@ -158,6 +161,7 @@ func (a *app) start() {
 		a.store.save()
 	})
 	a.restoreStartup()
+	go a.tabSleepLoop()
 	cleanupOldUpdates()
 	a.checkUpdates(false)
 }
@@ -282,38 +286,19 @@ func (a *app) addTab(rawURL, titleHint, groupID string, zoom float64, activate b
 		title:    ui.NewSignal(title),
 		url:      ui.NewSignal(logical),
 		groupID:  ui.NewSignal(groupID),
+		loaded:   ui.NewSignal(false),
 		zoom:     zoom,
 		internal: internal,
 	}
-	viewOpts := mygo.WebViewOptions{
-		URL:             pageURL,
-		BackgroundColor: "#ff00c8",
-	}
-	if !internal {
-		if a.adRules != nil && a.adBlockOn.Load() {
-			viewOpts.Page.ContentRules = []*mygo.ContentRules{a.adRules}
-		}
-		if a.popupBlockOn.Load() {
-			viewOpts.Page.PreloadScript = popupGuardScript
-			viewOpts.Page.PreloadAllFrames = true
-		}
-	}
-	v, err := a.win.NewWebView(viewOpts)
-	if err != nil {
+	if err := a.createTabView(t, pageURL, internal); err != nil {
 		log.Printf("PSM: nouvel onglet: %v", err)
 		if a.activeTab() == nil {
 			a.status.Set("ERREUR : ONGLET IMPOSSIBLE")
 		}
 		return nil
 	}
-	t.view = v
-	t.page = v.Page()
-	t.zoom = zoom
-	a.pages[t.page] = t
-	a.wireTab(t)
-	if zoom != 1 {
-		t.page.SetZoomFactor(zoom)
-	}
+	t.loaded.Set(true)
+	a.touchTab(t.id)
 	a.tabs.Set(append(slices.Clone(a.tabs.Peek()), t))
 	a.saveSession()
 	if activate {
@@ -397,14 +382,16 @@ func (a *app) selectTab(id string) {
 		return
 	}
 	a.active.Set(id)
+	a.touchTab(id)
+	a.ensureTabLoaded(t)
 	a.address.Set(t.url.Peek())
 	a.applyZoom(t)
-	if t.page.IsLoading() {
+	if t.page != nil && t.page.IsLoading() {
 		a.status.Set("CHARGEMENT...")
 	} else {
 		a.status.Set("PRÊT")
 	}
-	if a.win != nil {
+	if a.win != nil && t.view != nil {
 		t.view.Focus()
 	}
 	a.syncWindowTitle()
@@ -434,11 +421,14 @@ func (a *app) closeTab(id string) {
 	if len(a.closed) > 20 {
 		a.closed = a.closed[len(a.closed)-20:]
 	}
-	if t.internal && a.findOpen.Peek() {
+	if t.internal && a.findOpen.Peek() && t.page != nil {
 		t.page.StopFindInPage()
 	}
-	delete(a.pages, t.page)
-	t.view.Destroy()
+	if t.view != nil && t.page != nil {
+		delete(a.pages, t.page)
+		t.view.Destroy()
+	}
+	delete(a.lastActive, t.id)
 	rest := make([]*tab, 0, len(tabs)-1)
 	rest = append(rest, tabs[:idx]...)
 	rest = append(rest, tabs[idx+1:]...)
@@ -497,35 +487,35 @@ func (a *app) cycleTab(delta int) {
 func (a *app) canGoBack() bool {
 	a.navVersion.Get()
 	t := a.activeTab()
-	return t != nil && t.page.CanGoBack()
+	return t != nil && t.page != nil && t.page.CanGoBack()
 }
 
 func (a *app) canGoForward() bool {
 	a.navVersion.Get()
 	t := a.activeTab()
-	return t != nil && t.page.CanGoForward()
+	return t != nil && t.page != nil && t.page.CanGoForward()
 }
 
 func (a *app) goBack() {
-	if t := a.activeTab(); t != nil {
+	if t := a.activeTab(); t != nil && t.page != nil {
 		t.page.GoBack()
 	}
 }
 
 func (a *app) goForward() {
-	if t := a.activeTab(); t != nil {
+	if t := a.activeTab(); t != nil && t.page != nil {
 		t.page.GoForward()
 	}
 }
 
 func (a *app) reload() {
-	if t := a.activeTab(); t != nil {
+	if t := a.activeTab(); t != nil && t.page != nil {
 		t.page.Reload()
 	}
 }
 
 func (a *app) hardReload() {
-	if t := a.activeTab(); t != nil {
+	if t := a.activeTab(); t != nil && t.page != nil {
 		t.page.ReloadIgnoringCache()
 	}
 }
@@ -542,7 +532,9 @@ func (a *app) submitAddress() {
 		return
 	}
 	a.navigateRaw(t, a.address.Peek())
-	t.view.Focus()
+	if t.view != nil {
+		t.view.Focus()
+	}
 }
 
 func (a *app) engine() Engine {
@@ -618,6 +610,9 @@ func (a *app) navigateRaw(t *tab, raw string) {
 		a.status.Set("CHARGEMENT...")
 		a.syncWindowTitle()
 	}
+	if t.page == nil && !a.ensureTabLoaded(t) {
+		return
+	}
 	t.page.LoadURL(target)
 }
 
@@ -635,6 +630,9 @@ func (a *app) loadInternal(t *tab, logical string) {
 		a.address.Set(logical)
 		a.status.Set("CHARGEMENT...")
 		a.syncWindowTitle()
+	}
+	if t.page == nil && !a.ensureTabLoaded(t) {
+		return
 	}
 	if err := t.page.LoadURL("/" + route); err != nil {
 		log.Printf("PSM: charger %s: %v", logical, err)
@@ -763,7 +761,9 @@ func (a *app) setZoom(t *tab, z float64) {
 		return
 	}
 	t.zoom = clampZoom(z)
-	t.page.SetZoomFactor(t.zoom)
+	if t.page != nil {
+		t.page.SetZoomFactor(t.zoom)
+	}
 	if a.activeTab() == t {
 		a.zoomLabel.Set(fmt.Sprintf("%d %%", int(math.Round(t.zoom*100))))
 	}
@@ -819,7 +819,7 @@ func (a *app) closeFind() {
 }
 
 func (a *app) finishFind() {
-	if t := a.activeTab(); t != nil {
+	if t := a.activeTab(); t != nil && t.page != nil {
 		t.page.StopFindInPage()
 	}
 	a.findCount.Set("0/0")
@@ -835,7 +835,7 @@ func (a *app) findStep(backward bool) {
 
 func (a *app) runFind(query string, backward, next bool) {
 	t := a.activeTab()
-	if t == nil {
+	if t == nil || t.page == nil {
 		return
 	}
 	if query == "" {
