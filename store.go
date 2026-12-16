@@ -42,6 +42,7 @@ type Settings struct {
 	Homepage     string `json:"homepage"`
 	Startup      string `json:"startup"`
 	Ugliness     string `json:"ugliness"`
+	TabLayout    string `json:"tabLayout"`
 }
 
 // Bookmark is a saved page.
@@ -118,8 +119,9 @@ var (
 		"newtab": true, "settings": true, "bookmarks": true,
 		"history": true, "downloads": true, "introuvable": true,
 	}
-	startupValues = map[string]bool{"newtab": true, "homepage": true, "restore": true}
-	uglinessValues = map[string]bool{"moche": true, "tres-moche": true, "atroce": true}
+	startupValues   = map[string]bool{"newtab": true, "homepage": true, "restore": true}
+	uglinessValues  = map[string]bool{"moche": true, "tres-moche": true, "atroce": true}
+	tabLayoutValues = map[string]bool{"sidebar": true, "top": true}
 	groupColors    = []string{
 		"#ff00c8", "#c8ff00", "#00f0ff", "#fff200",
 		"#ff7a00", "#7a00ff", "#ff002b", "#00e08a",
@@ -140,6 +142,7 @@ func defaultSettings() Settings {
 		Homepage:     "psm://newtab",
 		Startup:      "newtab",
 		Ugliness:     "atroce",
+		TabLayout:    "sidebar",
 	}
 }
 
@@ -194,6 +197,9 @@ func normalizeSettings(in Settings) Settings {
 	}
 	if uglinessValues[in.Ugliness] {
 		out.Ugliness = in.Ugliness
+	}
+	if tabLayoutValues[in.TabLayout] {
+		out.TabLayout = in.TabLayout
 	}
 	return out
 }

@@ -19,6 +19,7 @@ type settingsDTO struct {
 	Homepage     string `json:"homepage"`
 	Startup      string `json:"startup"`
 	Ugliness     string `json:"ugliness"`
+	TabLayout    string `json:"tabLayout"`
 }
 
 type stateDTO struct {
@@ -44,6 +45,7 @@ func (b *Bridge) snapshot() stateDTO {
 			Homepage:     st.Settings.Homepage,
 			Startup:      st.Settings.Startup,
 			Ugliness:     st.Settings.Ugliness,
+			TabLayout:    st.Settings.TabLayout,
 		},
 		Engines:   make([]engineDTO, 0, len(engines)),
 		Bookmarks: append([]Bookmark{}, st.Bookmarks...),
@@ -76,7 +78,7 @@ func (b *Bridge) State() stateDTO {
 }
 
 // SaveSettings stores the settings and applies them.
-func (b *Bridge) SaveSettings(searchEngine, homepage, startup, ugliness string) stateDTO {
+func (b *Bridge) SaveSettings(searchEngine, homepage, startup, ugliness, tabLayout string) stateDTO {
 	var out stateDTO
 	b.app.onMain(func() {
 		s := &b.app.store.data.Settings
@@ -92,13 +94,15 @@ func (b *Bridge) SaveSettings(searchEngine, homepage, startup, ugliness string) 
 		if uglinessValues[ugliness] {
 			s.Ugliness = ugliness
 		}
+		if tabLayoutValues[tabLayout] {
+			s.TabLayout = tabLayout
+		}
 		b.app.ugliness.Set(s.Ugliness)
+		b.app.tabLayout.Set(s.TabLayout)
 		b.app.settingsVer.Update(func(n int) int { return n + 1 })
 		b.app.store.save()
-		if b.app.activeTab() != nil {
-			if b.app.activeTab().internal {
-				b.app.status.Set("RÉGLAGES ENREGISTRÉS")
-			}
+		if t := b.app.activeTab(); t != nil && t.internal {
+			b.app.status.Set("RÉGLAGES ENREGISTRÉS")
 		}
 		out = b.snapshot()
 	})

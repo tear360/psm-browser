@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -99,8 +98,10 @@ var (
 	findCountStyle = s.Of(s.Font("Bungee"), s.FontSize(12), s.TextColor(s.Palette.Text))
 	contentStyle   = s.Of(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Stretch))
 	webStyle       = s.Of(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0))
-	statusBarStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(6), s.Padding(3, 8), s.Background(s.Palette.Inverse), s.BorderWidth(3, 0, 0, 0), s.BorderColor(s.Palette.Border))
-	statusText     = s.Of(s.Font("Bungee"), s.FontSize(10), s.TextColor(s.Palette.InverseText), s.SingleLine(true))
+	topTabsStyle   = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(4), s.Padding(4, 8), s.Background(s.Palette.Surface), s.BorderWidth(0, 0, 3, 0), s.BorderColor(s.Palette.Border), s.Wrap(true))
+	topTabBase     = s.Of(s.Padding(4, 8), s.Gap(4), s.Align(s.Center), s.BorderWidth(2), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface), s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover)))
+	topTabOn       = s.Of(topTabBase, s.Background(s.Palette.Accent), s.Hover(s.Background(s.Palette.AccentHover)))
+	topTabTitle    = s.Of(s.SingleLine(true), s.MaxWidth(160), s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Cursor(s.CursorPointer))
 	menuPanelStyle = s.Of(s.Background(s.Palette.Background), s.BorderWidth(3), s.BorderColor(s.Palette.Border), s.Radius(0))
 	menuItemStyle  = s.Of(s.Padding(4, 10), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
 	dialogPanel    = s.Of(s.Background(s.Palette.Background), s.BorderWidth(3), s.BorderColor(s.Palette.Border), s.Radius(0), s.Padding(14), s.Gap(8), s.MinWidth(520), s.MaxWidth(640))
@@ -133,19 +134,55 @@ func (a *app) view() {
 	})
 	a.shortcuts()
 	ui.Column().Style(rootStyle).Children(func() {
+		ui.Show(func() bool { return a.tabLayout.Get() == "top" }, a.topTabBar)
 		a.toolbar()
 		ui.Show(func() bool { return a.findOpen.Get() }, func() { a.findBar() })
 		ui.Row().Style(bodyStyle).Children(func() {
-			a.sidebar()
+			ui.Show(func() bool { return a.tabLayout.Get() != "top" }, a.sidebar)
 			ui.Column().Style(contentStyle).Children(func() {
 				ui.For(a.tabs, func(t *tab) string { return t.id }, func(t *tab) {
 					ui.WebView(t.view).Style(webStyle).Hidden(func() bool { return a.active.Get() != t.id })
 				})
 			})
 		})
-		a.statusBar()
 	})
 	a.groupDialogView()
+}
+
+// topTabBar shows the tabs in a horizontal bar at the top of the window.
+func (a *app) topTabBar() {
+	ui.Row().Style(topTabsStyle).Children(func() {
+		ui.For(a.tabs, func(t *tab) string { return t.id }, func(t *tab) { a.topTab(t) })
+		ui.Button("+").Label("Nouvel onglet").Tooltip("Nouvel onglet (Ctrl+T)").Style(addBtnStyle).
+			OnClick(func() { a.newTab("psm://newtab", true) })
+	})
+}
+
+func (a *app) topTab(t *tab) {
+	ui.Row().Focusable().Role(ui.RoleButton).Label(func() string { return t.title.Get() }).
+		Style(s.Dynamic(func() s.Attr {
+			if a.active.Get() == t.id {
+				return topTabOn
+			}
+			return topTabBase
+		})).
+		OnClick(func() { a.selectTab(t.id) }).
+		Children(func() {
+			ui.Box().Style(
+				s.Width(8), s.Height(14), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+				s.Background(func() s.Color {
+					gid := t.groupID.Get()
+					if gid != "" {
+						if g := a.groupByID(gid); g != nil {
+							return s.Hex(g.color.Peek())
+						}
+					}
+					return s.Transparent
+				}),
+			)
+			ui.Text(t.title).Style(topTabTitle)
+			ui.Button("✕").Label("Fermer l'onglet").Style(closeBtnStyle).OnClick(func() { a.closeTab(t.id) })
+		})
 }
 
 func (a *app) toolbar() {
@@ -279,29 +316,6 @@ func (a *app) groupSection(g *group) {
 			return out
 		}, nil)
 		ui.For(rows, func(t *tab) string { return t.id }, func(t *tab) { a.tabRow(t) })
-	})
-}
-
-func (a *app) statusBar() {
-	ui.Row().Style(statusBarStyle).Children(func() {
-		ui.Text(a.status).Style(statusText)
-		ui.Spacer()
-		ui.Textf("ZOOM %s", a.zoomLabel).Style(statusText)
-		ui.Text("◆").Style(statusText)
-		ui.Text(func() string {
-			n := len(a.tabs.Get())
-			if n <= 1 {
-				return fmt.Sprintf("%d ONGLET", n)
-			}
-			return fmt.Sprintf("%d ONGLETS", n)
-		}).Style(statusText)
-		ui.Text("◆").Style(statusText)
-		ui.Text(func() string {
-			a.settingsVer.Get()
-			return "MOTEUR " + strings.ToUpper(engineByID(a.store.data.Settings.SearchEngine).Name)
-		}).Style(statusText)
-		ui.Text("◆").Style(statusText)
-		ui.Text("v" + appVersion).Style(statusText)
 	})
 }
 

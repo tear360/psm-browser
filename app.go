@@ -54,6 +54,7 @@ type app struct {
 
 	address   *ui.Signal[string]
 	ugliness  *ui.Signal[string]
+	tabLayout *ui.Signal[string]
 	status    *ui.Signal[string]
 	zoomLabel *ui.Signal[string]
 
@@ -88,6 +89,7 @@ func newApp() *app {
 		active:        ui.NewSignal(""),
 		address:       ui.NewSignal(""),
 		ugliness:      ui.NewSignal(st.data.Settings.Ugliness),
+		tabLayout:     ui.NewSignal(st.data.Settings.TabLayout),
 		status:        ui.NewSignal("PRÊT"),
 		zoomLabel:     ui.NewSignal("100 %"),
 		findOpen:      ui.NewSignal(false),

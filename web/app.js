@@ -176,6 +176,10 @@
       ['tres-moche', 'TRÈS MOCHE'],
       ['atroce', 'ATROCE']
     ];
+    const tabLayouts = [
+      ['sidebar', 'À GAUCHE (BARRE LATÉRALE)'],
+      ['top', 'EN HAUT (HORIZONTAL)']
+    ];
 
     function radios(name, list, current) {
       return h('div', { class: 'options' }, list.map(([value, label]) =>
@@ -185,7 +189,7 @@
             name,
             value,
             checked: current === value,
-            onchange: () => saveSettings(name === 'startup' ? { startup: value } : { ugliness: value })
+            onchange: () => saveSettings({ [name]: value })
           }),
           label
         )
@@ -206,6 +210,10 @@
       h('div', { class: 'panel' },
         h('h3', null, 'AU DÉMARRAGE'),
         radios('startup', startups, s.startup)
+      ),
+      h('div', { class: 'panel' },
+        h('h3', null, 'ONGLETS'),
+        radios('tabLayout', tabLayouts, s.tabLayout)
       ),
       h('div', { class: 'panel' },
         h('h3', null, 'LAIDEUR'),
@@ -339,7 +347,7 @@
   async function saveSettings(patch) {
     const s = { ...(data.settings || {}), ...patch };
     try {
-      data = await call('SaveSettings', s.searchEngine, s.homepage, s.startup, s.ugliness);
+      data = await call('SaveSettings', s.searchEngine, s.homepage, s.startup, s.ugliness, s.tabLayout);
       lastJSON = JSON.stringify(data);
       applyUgliness(data.settings.ugliness);
       flash('ENREGISTRÉ !');
