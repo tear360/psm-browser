@@ -306,6 +306,8 @@ func (a *app) statusBar() {
 			a.settingsVer.Get()
 			return "MOTEUR " + strings.ToUpper(engineByID(a.store.data.Settings.SearchEngine).Name)
 		}).Style(statusText)
+		ui.Text("◆").Style(statusText)
+		ui.Text("v" + appVersion).Style(statusText)
 	})
 }
 
@@ -330,6 +332,15 @@ func (a *app) buildMenu(m *ui.Menu) {
 		}
 	})
 	m.Separator()
+	if v := a.updateVersion.Peek(); v != "" {
+		page := a.updateURL.Peek()
+		m.Item("Télécharger la mise à jour " + v).OnClick(func() {
+			if page != "" {
+				a.newTab(page, false)
+			}
+		})
+	}
+	m.Item("Vérifier les mises à jour").OnClick(func() { a.checkUpdates(true) })
 	m.Item("Quitter").OnClick(func() { mygo.App.Quit() })
 }
 

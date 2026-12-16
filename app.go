@@ -65,10 +65,13 @@ type app struct {
 	groupName   *ui.Signal[string]
 	groupColor  *ui.Signal[string]
 
+	updateVersion *ui.Signal[string]
+	updateURL     *ui.Signal[string]
+
 	navVersion  *ui.Signal[int]
 	settingsVer *ui.Signal[int]
 	pages       map[*mygo.Page]*tab
-	closed     []closedTab
+	closed      []closedTab
 
 	addressEl ui.Element
 	findEl    ui.Element
@@ -79,23 +82,25 @@ var zoomLevels = []float64{0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 
 func newApp() *app {
 	st := loadStore()
 	return &app{
-		store:       st,
-		tabs:        ui.NewSignalFunc[[]*tab](nil, nil),
-		groups:      ui.NewSignalFunc[[]*group](nil, nil),
-		active:      ui.NewSignal(""),
-		address:     ui.NewSignal(""),
-		ugliness:    ui.NewSignal(st.data.Settings.Ugliness),
-		status:      ui.NewSignal("PRÊT"),
-		zoomLabel:   ui.NewSignal("100 %"),
-		findOpen:    ui.NewSignal(false),
-		findQuery:   ui.NewSignal(""),
-		findCount:   ui.NewSignal("0/0"),
-		groupDialog: ui.NewSignal(false),
-		groupName:   ui.NewSignal(""),
-		groupColor:  ui.NewSignal(groupColorNames[0]),
-		navVersion:  ui.NewSignal(0),
-		settingsVer: ui.NewSignal(0),
-		pages:       map[*mygo.Page]*tab{},
+		store:         st,
+		tabs:          ui.NewSignalFunc[[]*tab](nil, nil),
+		groups:        ui.NewSignalFunc[[]*group](nil, nil),
+		active:        ui.NewSignal(""),
+		address:       ui.NewSignal(""),
+		ugliness:      ui.NewSignal(st.data.Settings.Ugliness),
+		status:        ui.NewSignal("PRÊT"),
+		zoomLabel:     ui.NewSignal("100 %"),
+		findOpen:      ui.NewSignal(false),
+		findQuery:     ui.NewSignal(""),
+		findCount:     ui.NewSignal("0/0"),
+		groupDialog:   ui.NewSignal(false),
+		groupName:     ui.NewSignal(""),
+		groupColor:    ui.NewSignal(groupColorNames[0]),
+		updateVersion: ui.NewSignal(""),
+		updateURL:     ui.NewSignal(""),
+		navVersion:    ui.NewSignal(0),
+		settingsVer:   ui.NewSignal(0),
+		pages:         map[*mygo.Page]*tab{},
 	}
 }
 
@@ -119,6 +124,8 @@ func (a *app) start() {
 		a.store.save()
 	})
 	a.restoreStartup()
+	cleanupOldUpdates()
+	a.checkUpdates(false)
 }
 
 func (a *app) activeTab() *tab {

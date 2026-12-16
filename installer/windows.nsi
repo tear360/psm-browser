@@ -2,7 +2,7 @@ Unicode true
 ManifestDPIAware true
 
 !define APPNAME "PSM Browser"
-!define VERSION "2.0.0"
+!define VERSION "2.0.1"
 !define EXE "PSM-Browser.exe"
 
 Name "${APPNAME}"
