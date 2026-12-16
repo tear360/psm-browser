@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	appVersion        = "2.0.3"
+	appVersion        = "2.0.4"
 	releasesAPIURL    = "https://api.github.com/repos/tear360/psm-browser/releases/latest"
 	releasesPageURL   = "https://github.com/tear360/psm-browser/releases/latest"
 	updateAssetPrefix = "PSM-Browser-Setup-"

@@ -43,6 +43,17 @@ type Settings struct {
 	Startup      string `json:"startup"`
 	Ugliness     string `json:"ugliness"`
 	TabLayout    string `json:"tabLayout"`
+	AdBlock      *bool  `json:"adBlock,omitempty"`
+	PopupBlock   *bool  `json:"popupBlock,omitempty"`
+}
+
+// settingOn reads a boolean setting whose nil value means on.
+func settingOn(p *bool) bool {
+	return p == nil || *p
+}
+
+func boolPtr(v bool) *bool {
+	return &v
 }
 
 // Bookmark is a saved page.
@@ -143,6 +154,8 @@ func defaultSettings() Settings {
 		Startup:      "newtab",
 		Ugliness:     "atroce",
 		TabLayout:    "sidebar",
+		AdBlock:      boolPtr(true),
+		PopupBlock:   boolPtr(true),
 	}
 }
 
@@ -200,6 +213,12 @@ func normalizeSettings(in Settings) Settings {
 	}
 	if tabLayoutValues[in.TabLayout] {
 		out.TabLayout = in.TabLayout
+	}
+	if in.AdBlock != nil {
+		out.AdBlock = boolPtr(*in.AdBlock)
+	}
+	if in.PopupBlock != nil {
+		out.PopupBlock = boolPtr(*in.PopupBlock)
 	}
 	return out
 }

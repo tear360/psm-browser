@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -69,6 +70,10 @@ type app struct {
 	updateVersion *ui.Signal[string]
 	updateURL     *ui.Signal[string]
 
+	adBlockOn    atomic.Bool
+	popupBlockOn atomic.Bool
+	adRules      *mygo.ContentRules
+
 	navVersion  *ui.Signal[int]
 	settingsVer *ui.Signal[int]
 	pages       map[*mygo.Page]*tab
@@ -82,7 +87,7 @@ var zoomLevels = []float64{0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 
 
 func newApp() *app {
 	st := loadStore()
-	return &app{
+	a := &app{
 		store:         st,
 		tabs:          ui.NewSignalFunc[[]*tab](nil, nil),
 		groups:        ui.NewSignalFunc[[]*group](nil, nil),
@@ -104,6 +109,9 @@ func newApp() *app {
 		settingsVer:   ui.NewSignal(0),
 		pages:         map[*mygo.Page]*tab{},
 	}
+	a.adBlockOn.Store(settingOn(st.data.Settings.AdBlock))
+	a.popupBlockOn.Store(settingOn(st.data.Settings.PopupBlock))
+	return a
 }
 
 // onMain runs fn on the main thread. Bridge methods run on their own
@@ -113,6 +121,7 @@ func (a *app) onMain(fn func()) { mygo.RunOnMain(fn) }
 func (a *app) bumpNav() { a.navVersion.Update(func(n int) int { return n + 1 }) }
 
 func (a *app) start() {
+	a.initAdRules()
 	a.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:     "PSM Browser",
 		Width:     1280,
@@ -253,10 +262,20 @@ func (a *app) addTab(rawURL, titleHint, groupID string, zoom float64, activate b
 		zoom:     zoom,
 		internal: internal,
 	}
-	v, err := a.win.NewWebView(mygo.WebViewOptions{
+	viewOpts := mygo.WebViewOptions{
 		URL:             pageURL,
 		BackgroundColor: "#ff00c8",
-	})
+	}
+	if !internal {
+		if a.adRules != nil && a.adBlockOn.Load() {
+			viewOpts.Page.ContentRules = []*mygo.ContentRules{a.adRules}
+		}
+		if a.popupBlockOn.Load() {
+			viewOpts.Page.PreloadScript = popupGuardScript
+			viewOpts.Page.PreloadAllFrames = true
+		}
+	}
+	v, err := a.win.NewWebView(viewOpts)
 	if err != nil {
 		log.Printf("PSM: nouvel onglet: %v", err)
 		if a.activeTab() == nil {
@@ -327,11 +346,18 @@ func (a *app) wireTab(t *tab) {
 		})
 	})
 	p.SetWindowOpenHandler(func(req mygo.WindowOpenRequest) *mygo.WindowOptions {
-		if req.UserInitiated && isHTTP(req.URL) {
-			a.onMain(func() {
-				a.newTab(req.URL, false)
-			})
+		if !isHTTP(req.URL) {
+			return nil
 		}
+		if a.popupBlockOn.Load() {
+			// Block script pop-ups, sized pop-up windows and pop-ups to ad networks.
+			if !req.UserInitiated || req.Width > 0 || req.Height > 0 || isAdURL(req.URL) {
+				return nil
+			}
+		}
+		a.onMain(func() {
+			a.newTab(req.URL, false)
+		})
 		return nil
 	})
 	p.OnWillDownload(func(e *mygo.DownloadEvent) {

@@ -181,6 +181,19 @@
       ['top', 'EN HAUT (HORIZONTAL)']
     ];
 
+    function toggleOpt(name, label, current) {
+      return h('div', { class: 'options' },
+        h('label', { class: 'opt' },
+          h('input', {
+            type: 'checkbox',
+            checked: !!current,
+            onchange: (ev) => saveSettings({ [name]: ev.target.checked })
+          }),
+          label
+        )
+      );
+    }
+
     function radios(name, list, current) {
       return h('div', { class: 'options' }, list.map(([value, label]) =>
         h('label', { class: 'opt' },
@@ -214,6 +227,18 @@
       h('div', { class: 'panel' },
         h('h3', null, 'ONGLETS'),
         radios('tabLayout', tabLayouts, s.tabLayout)
+      ),
+      h('div', { class: 'panel' },
+        h('h3', null, 'BLOQUEURS'),
+        h('div', { class: 'field' },
+          h('label', null, 'BLOQUEUR DE PUBS'),
+          toggleOpt('adBlock', 'ACTIVÉ', s.adBlock !== false)
+        ),
+        h('div', { class: 'field' },
+          h('label', null, 'BLOQUEUR DE POP-UPS'),
+          toggleOpt('popupBlock', 'ACTIVÉ', s.popupBlock !== false)
+        ),
+        h('div', { class: 'meta' }, 'RECHARGE LES PAGES DÉJÀ OUVERTES POUR APPLIQUER LES BLOQUEURS.')
       ),
       h('div', { class: 'panel' },
         h('h3', null, 'LAIDEUR'),
@@ -347,7 +372,7 @@
   async function saveSettings(patch) {
     const s = { ...(data.settings || {}), ...patch };
     try {
-      data = await call('SaveSettings', s.searchEngine, s.homepage, s.startup, s.ugliness, s.tabLayout);
+      data = await call('SaveSettings', s.searchEngine, s.homepage, s.startup, s.ugliness, s.tabLayout, s.adBlock !== false, s.popupBlock !== false);
       lastJSON = JSON.stringify(data);
       applyUgliness(data.settings.ugliness);
       flash('ENREGISTRÉ !');

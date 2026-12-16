@@ -20,6 +20,8 @@ type settingsDTO struct {
 	Startup      string `json:"startup"`
 	Ugliness     string `json:"ugliness"`
 	TabLayout    string `json:"tabLayout"`
+	AdBlock      bool   `json:"adBlock"`
+	PopupBlock   bool   `json:"popupBlock"`
 }
 
 type stateDTO struct {
@@ -46,6 +48,8 @@ func (b *Bridge) snapshot() stateDTO {
 			Startup:      st.Settings.Startup,
 			Ugliness:     st.Settings.Ugliness,
 			TabLayout:    st.Settings.TabLayout,
+			AdBlock:      settingOn(st.Settings.AdBlock),
+			PopupBlock:   settingOn(st.Settings.PopupBlock),
 		},
 		Engines:   make([]engineDTO, 0, len(engines)),
 		Bookmarks: append([]Bookmark{}, st.Bookmarks...),
@@ -78,7 +82,7 @@ func (b *Bridge) State() stateDTO {
 }
 
 // SaveSettings stores the settings and applies them.
-func (b *Bridge) SaveSettings(searchEngine, homepage, startup, ugliness, tabLayout string) stateDTO {
+func (b *Bridge) SaveSettings(searchEngine, homepage, startup, ugliness, tabLayout string, adBlock, popupBlock bool) stateDTO {
 	var out stateDTO
 	b.app.onMain(func() {
 		s := &b.app.store.data.Settings
@@ -97,8 +101,12 @@ func (b *Bridge) SaveSettings(searchEngine, homepage, startup, ugliness, tabLayo
 		if tabLayoutValues[tabLayout] {
 			s.TabLayout = tabLayout
 		}
+		s.AdBlock = boolPtr(adBlock)
+		s.PopupBlock = boolPtr(popupBlock)
 		b.app.ugliness.Set(s.Ugliness)
 		b.app.tabLayout.Set(s.TabLayout)
+		b.app.popupBlockOn.Store(popupBlock)
+		b.app.setAdBlock(adBlock)
 		b.app.settingsVer.Update(func(n int) int { return n + 1 })
 		b.app.store.save()
 		if t := b.app.activeTab(); t != nil && t.internal {
