@@ -120,12 +120,35 @@ func (a *app) onMain(fn func()) { mygo.RunOnMain(fn) }
 
 func (a *app) bumpNav() { a.navVersion.Update(func(n int) int { return n + 1 }) }
 
+// windowedSize picks the starting size of the window: 1200x760, shrunk to
+// fit 85 % of the work area so the window opens windowed, not covering the
+// whole screen.
+func windowedSize() (int, int) {
+	w, h := 1200, 760
+	if d := mygo.Screen.PrimaryDisplay(); d.WorkArea.Width > 0 && d.WorkArea.Height > 0 {
+		if maxW := d.WorkArea.Width * 85 / 100; w > maxW {
+			w = maxW
+		}
+		if maxH := d.WorkArea.Height * 85 / 100; h > maxH {
+			h = maxH
+		}
+	}
+	if w < 700 {
+		w = 700
+	}
+	if h < 480 {
+		h = 480
+	}
+	return w, h
+}
+
 func (a *app) start() {
 	a.initAdRules()
+	w, h := windowedSize()
 	a.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:     "PSM Browser",
-		Width:     1280,
-		Height:    820,
+		Width:     w,
+		Height:    h,
 		MinWidth:  700,
 		MinHeight: 480,
 		Content:   ui.View(a.view),
